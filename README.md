@@ -1,4 +1,4 @@
-﻿SSH Log Analyzer
+SSH Log Analyzer
 
 A lightweight Python CLI tool that parses OpenSSH auth.log entries to detect brute-force IPs, rank targeted usernames, and flag successful logins after repeated failures. Built with the Python standard library.
 
