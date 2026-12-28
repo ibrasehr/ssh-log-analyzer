@@ -12,28 +12,31 @@ Requirements
 - Python 3.8+ (standard library only: re, sys, collections.Counter).
 
 Usage
-  python log_analyzer.py <path-to-auth.log>
-
-Example
-  python log_analyzer.py sample_auth.log
+```text
+python log_analyzer.py <path-to-auth.log>
+python log_analyzer.py sample_auth.log
+```
 
 Sample Output
-  Suspected brute-force IPs:
-    203.0.113.5: 5 failed attempts
-  Most targeted usernames: [('admin', 2), ('root', 2), ('ubuntu', 2), ('guest', 1)]
-  ALERT: successful login as 'root' from 203.0.113.5 after many failures
+```text
+Suspected brute-force IPs:
+  203.0.113.5: 5 failed attempts
+Most targeted usernames: [('admin', 2), ('root', 2), ('ubuntu', 2), ('guest', 1)]
+ALERT: successful login as 'root' from 203.0.113.5 after many failures
+```
 
-Screenshot
-  assets/output.png
+![Sample Output](assets/output.png)
 
 Project Structure
-  ssh-log-analyzer/
-  ├── assets/
-  │   └── output.png        Terminal output screenshot
-  ├── .gitignore
-  ├── log_analyzer.py     Main analyzer script
-  ├── README.md
-  └── sample_auth.log     Synthetic SSH log for testing
+```text
+ssh-log-analyzer/
+├── assets/
+│   └── output.png        Terminal output screenshot
+├── .gitignore
+├── log_analyzer.py     Main analyzer script
+├── README.md
+└── sample_auth.log     Synthetic SSH log for testing
+```
 
 Current Limitations & Roadmap
 - File-wide counts: Failures are summed across the whole file rather than inside a sliding time window (for example, 5 in 60 seconds).
