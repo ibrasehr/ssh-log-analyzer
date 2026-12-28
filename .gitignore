@@ -1,3 +1,5 @@
 
 report.json
 report.csv
+
+__pycache__/
