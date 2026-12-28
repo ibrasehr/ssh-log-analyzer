@@ -13,19 +13,24 @@ Requirements
 - Python 3.8+ (standard library only: re, sys, argparse, csv, json, pathlib, collections, datetime).
 
 Usage
+```text
 python log_analyzer.py sample_auth.log --threshold 3 --window 60 --top 3
 python log_analyzer.py sample_auth.log --threshold 3 --window 60 --top 3 --export report.json
 python log_analyzer.py sample_auth.log --threshold 3 --window 60 --top 3 --export report.csv
+```
 
 Sample Output
+```text
 Suspected brute-force IPs (window=60s, threshold=3):
   203.0.113.5: 4 peak failed attempts in window
 Most targeted usernames: [('admin', 2), ('root', 2), ('ubuntu', 2)]
 ALERT: successful login as 'root' from 203.0.113.5 (4 failures within 60s)
+```
 
 ![Sample Output](assets/output.png)
 
 Project Structure
+```text
 ssh-log-analyzer/
 ├── assets/
 │   └── output.png        Terminal output screenshot
@@ -33,6 +38,7 @@ ssh-log-analyzer/
 ├── log_analyzer.py     Main analyzer script
 ├── README.md
 └── sample_auth.log     Synthetic SSH log for testing
+```
 
 Limitations
 - Regex and timestamps: IPv6 addresses, pam_unix variants, and ISO-8601 or journalctl timestamps need broader parser coverage.
