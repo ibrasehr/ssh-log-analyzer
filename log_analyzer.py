@@ -59,8 +59,9 @@ def export_report(path, window_seconds, suspected_ips, top_users, alerts):
                     window_seconds,
                     alert["window_failures"],
                 ])
+
     else:
-        raise ValueError("Unsupported export extension; use .json or .csv")
+        raise ValueError(f"Unsupported export extension: {p.suffix}; use .json or .csv")
 
 from collections import Counter, defaultdict, deque
 from datetime import datetime, timedelta
@@ -104,51 +105,57 @@ def detect_windows(events, threshold: int, window_seconds: int):
 
 def main():
     args = parse_args()
+    log_path = Path(args.log_file)
+    events = parse_log_file(log_path)
+    events.sort(key=lambda item: item[0])
 
-    failures_by_ip = defaultdict(list)
-    accepts_by_ip = defaultdict(list)
-    user_counts = Counter()
-
-    # Pass 1: ingest all events without order-dependent alerting
-    with open(args.logfile, "r", encoding="utf-8", errors="replace") as f:
-        for line in f:
-            ts = parse_syslog_ts(line)
-            if m := FAIL_RE.search(line):
-                ip, user = m.group("ip"), m.group("user")
-                failures_by_ip[ip].append((ts, user))
-                user_counts[user] += 1
-            elif m := ACCEPT_RE.search(line):
-                ip, user = m.group("ip"), m.group("user")
-                accepts_by_ip[ip].append((ts, user))
-
-    # Pass 2: sliding-window detection + compromise correlation
     window = timedelta(seconds=args.window)
+    fail_windows_ip = defaultdict(deque)
+    fail_windows_ip_user = defaultdict(deque)
     suspected_ips = {}
+    user_attempts = Counter()
     alerts = []
+    seen_alerts = set()
 
-    for ip, fail_events in failures_by_ip.items():
-        peak, flagged = detect_windows(fail_events, args.threshold, args.window)
-        if flagged:
-            suspected_ips[ip] = peak
+    for ts, event_type, user, ip in events:
+        if user:
+            user_attempts[user] += 1
 
-        fail_times = [ts for ts, _ in fail_events if ts is not None]
-        for acc_ts, user in accepts_by_ip.get(ip, []):
-            if acc_ts is None:
-                if len(fail_events) >= args.threshold:
-                    alerts.append({"user": user, "ip": ip, "window_failures": len(fail_events)})
-            else:
-                recent_fails = sum(
-                    1 for t in fail_times if timedelta(0) <= (acc_ts - t) <= window
-                )
-                if recent_fails >= args.threshold:
-                    alerts.append({"user": user, "ip": ip, "window_failures": recent_fails})
+        if event_type == "fail":
+            dq_ip = fail_windows_ip[ip]
+            dq_ip.append(ts)
+            while dq_ip and (ts - dq_ip[0]) > window:
+                dq_ip.popleft()
+            if len(dq_ip) >= args.threshold:
+                suspected_ips[ip] = max(suspected_ips.get(ip, 0), len(dq_ip))
 
-    top_users = user_counts.most_common(args.top)
+            dq_pair = fail_windows_ip_user[(ip, user)]
+            dq_pair.append(ts)
+            while dq_pair and (ts - dq_pair[0]) > window:
+                dq_pair.popleft()
+
+        elif event_type == "accept":
+            dq_pair = fail_windows_ip_user[(ip, user)]
+            while dq_pair and (ts - dq_pair[0]) > window:
+                dq_pair.popleft()
+
+            if len(dq_pair) >= args.threshold:
+                alert_key = (ip, user)
+                if alert_key not in seen_alerts:
+                    seen_alerts.add(alert_key)
+                    alerts.append({
+                        "ip": ip,
+                        "user": user,
+                        "window_failures": len(dq_pair),
+                    })
+
+    top_users = user_attempts.most_common(args.top)
 
     print(f"Suspected brute-force IPs (window={args.window}s, threshold={args.threshold}):")
     for ip, count in suspected_ips.items():
         print(f"  {ip}: {count} peak failed attempts in window")
-    print("Most targeted usernames:", top_users)
+
+    print(f"Most targeted usernames: {top_users}")
     for alert in alerts:
         print(
             f"ALERT: successful login as '{alert['user']}' from {alert['ip']} "
