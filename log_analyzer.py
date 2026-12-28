@@ -24,28 +24,43 @@ def parse_args():
     return parser.parse_args()
 
 
-def export_report(path_str: str, suspected_ips: dict, top_users: list, alerts: list):
-    path = Path(path_str)
-    if path.suffix.lower() == ".json":
+def export_report(path, window_seconds, suspected_ips, top_users, alerts):
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+
+    if p.suffix.lower() == ".json":
         payload = {
-            "suspected_ips": suspected_ips,
-            "top_usernames": [{"user": u, "count": c} for u, c in top_users],
+            "window_seconds": window_seconds,
+            "suspected_ips": [
+                {"ip": ip, "peak_window_failures": count}
+                for ip, count in suspected_ips.items()
+            ],
+            "top_usernames": [
+                {"username": user, "attempts": count}
+                for user, count in top_users
+            ],
             "compromise_alerts": alerts,
         }
-        path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    elif path.suffix.lower() == ".csv":
-        with path.open("w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=["ip", "failed_attempts", "compromise_alert"])
-            writer.writeheader()
-            alert_ips = {a["ip"] for a in alerts}
+        p.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+    elif p.suffix.lower() == ".csv":
+        with p.open("w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["record_type", "ip", "username", "window_seconds", "count"])
             for ip, count in suspected_ips.items():
-                writer.writerow({
-                    "ip": ip,
-                    "failed_attempts": count,
-                    "compromise_alert": ip in alert_ips,
-                })
+                writer.writerow(["suspected_ip", ip, "", window_seconds, count])
+            for user, count in top_users:
+                writer.writerow(["top_username", "", user, window_seconds, count])
+            for alert in alerts:
+                writer.writerow([
+                    "compromise_alert",
+                    alert["ip"],
+                    alert["user"],
+                    window_seconds,
+                    alert["window_failures"],
+                ])
     else:
-        raise ValueError("Unsupported --export format. Use .json or .csv")
+        raise ValueError("Unsupported export extension; use .json or .csv")
 
 from collections import Counter, defaultdict, deque
 from datetime import datetime, timedelta
@@ -141,4 +156,4 @@ def main():
         )
 
     if args.export:
-        export_report(args.export, suspected_ips, top_users, alerts)
+        export_report(args.export, args.window, suspected_ips, top_users, alerts)
